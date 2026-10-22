@@ -1,0 +1,780 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0c0e11">
+<title>SleepAtlas — record the night</title>
+<style>
+  :root {
+    --night: #0c0e11;
+    --night-2: #14171c;
+    --night-3: #1a1e24;
+    --hair: #262b33;
+    --text: #eceef1;
+    --dim: #8b939f;
+    --faint: #78808c;
+    --amber: #e6ae4d;
+    --amber-dim: rgba(230,174,77,.14);
+
+    --c-cough: #d9664a;
+    --c-snore: #6d9bcd;
+    --c-breath: #6fae8a;
+    --c-wheeze: #c79a49;
+    --c-gasp: #a97a9c;
+    --c-speech: #9aa2ad;
+    --c-other: #7d848f;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { height: 100%; }
+  body {
+    margin: 0;
+    background: #efece5;
+    background-image: radial-gradient(120% 80% at 30% 0%, #f7f5f0 0%, #e7e3da 100%);
+    color: #17150f;
+    font: 14px/1.5 ui-sans-serif, -apple-system, "Segoe UI", Roboto, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  .serif { font-family: ui-serif, Georgia, "Times New Roman", serif; }
+  .tnum { font-variant-numeric: tabular-nums; }
+
+  .stage {
+    min-height: 100%; display: flex; align-items: center; justify-content: center;
+    gap: 64px; padding: 32px 40px;
+  }
+
+  /* ---------- desktop notes ---------- */
+  .notes { width: 330px; flex: 0 0 auto; }
+  .notes .back {
+    display: inline-flex; align-items: center; gap: 6px; margin-bottom: 20px;
+    color: #8a8378; font-size: 11.5px; text-decoration: none; letter-spacing: .02em;
+    transition: color .12s ease;
+  }
+  .notes .back:hover { color: #17150f; }
+  .notes .eyebrow {
+    font-size: 10.5px; letter-spacing: 1.1px; text-transform: uppercase;
+    color: #8a8378; margin-bottom: 10px;
+  }
+  .notes h1 {
+    font-family: ui-serif, Georgia, serif; font-weight: 500;
+    font-size: 27px; line-height: 1.2; letter-spacing: -.3px; margin: 0 0 12px;
+  }
+  .notes p { color: #4a453e; font-size: 13.5px; margin: 0 0 22px; }
+  .notes ol { margin: 0 0 24px; padding: 0; list-style: none; counter-reset: n; }
+  .notes li {
+    counter-increment: n; position: relative; padding-left: 30px; margin-bottom: 14px;
+    font-size: 13px; color: #4a453e; line-height: 1.5;
+  }
+  .notes li::before {
+    content: counter(n); position: absolute; left: 0; top: 1px;
+    width: 19px; height: 19px; border-radius: 50%;
+    background: #17150f; color: #f7f5f0; font-size: 10.5px;
+    display: flex; align-items: center; justify-content: center;
+    font-variant-numeric: tabular-nums;
+  }
+  .notes li b { color: #17150f; font-weight: 600; display: block; margin-bottom: 1px; }
+
+  /* ---------- phone ---------- */
+  .phone {
+    width: 390px; height: min(844px, calc(100dvh - 64px)); flex: 0 0 auto;
+    background: #11141a; border-radius: 52px;
+    padding: 11px; position: relative;
+    box-shadow:
+      0 1px 0 rgba(255,255,255,.09) inset,
+      0 0 0 1px #0a0c10,
+      0 40px 80px -30px rgba(20,18,14,.55),
+      0 10px 24px -12px rgba(20,18,14,.4);
+  }
+  .phone::after {
+    content: ""; position: absolute; left: 50%; bottom: 7px;
+    transform: translateX(-50%); width: 132px; height: 4px;
+    border-radius: 2px; background: #2e343d;
+  }
+  .screen {
+    height: 100%; border-radius: 42px; overflow: hidden;
+    background: var(--night); color: var(--text);
+    display: flex; flex-direction: column; position: relative;
+  }
+
+  /* status bar */
+  .statusbar {
+    height: 44px; flex: 0 0 auto; display: flex; align-items: center;
+    padding: 0 26px; font-size: 12.5px; font-weight: 600;
+    letter-spacing: .2px; color: var(--text);
+    font-variant-numeric: tabular-nums;
+  }
+  .statusbar .right { margin-left: auto; display: flex; align-items: center; gap: 6px; }
+  .statusbar svg { display: block; }
+  .notch {
+    position: absolute; left: 50%; top: 9px; transform: translateX(-50%);
+    width: 108px; height: 26px; border-radius: 14px; background: #05070a;
+  }
+
+  /* views */
+  .view {
+    flex: 1; min-height: 0; display: none; flex-direction: column;
+    padding: 6px 26px 26px;
+  }
+  .screen[data-screen="idle"]     #view-idle,
+  .screen[data-screen="rec"]      #view-rec,
+  .screen[data-screen="saving"]   #view-saving,
+  .screen[data-screen="summary"]  #view-summary { display: flex; }
+
+  /* ---------- idle ---------- */
+  .appbar {
+    display: flex; align-items: center; gap: 8px;
+    font-size: 12px; color: var(--dim); letter-spacing: .3px;
+  }
+  .appbar .mark {
+    font-family: ui-serif, Georgia, serif; font-size: 14px;
+    letter-spacing: 1.2px; color: var(--text);
+    text-decoration: none; display: inline-flex; align-items: center; gap: 5px;
+  }
+  .appbar .mark .chev { color: var(--faint); font-size: 13px; line-height: 1; }
+  .appbar .night {
+    margin-left: auto; border: 1px solid var(--hair); border-radius: 999px;
+    padding: 2px 9px; font-size: 11px; color: var(--dim);
+  }
+  .idle-mid { flex: 1; display: flex; flex-direction: column; justify-content: center; }
+  .idle-mid h2 {
+    font-family: ui-serif, Georgia, serif; font-weight: 500;
+    font-size: 30px; line-height: 1.15; letter-spacing: -.4px;
+    margin: 0 0 8px;
+  }
+  .idle-mid .lede { color: var(--dim); font-size: 13.5px; margin: 0 0 30px; max-width: 27ch; }
+
+  .dial {
+    width: 168px; height: 168px; border-radius: 50%;
+    margin: 0 auto 30px; position: relative;
+    display: flex; align-items: center; justify-content: center;
+    border: 1px solid var(--hair);
+    background: radial-gradient(circle at 50% 40%, #16191f 0%, #0c0e11 78%);
+  }
+  .dial::before {
+    content: ""; position: absolute; inset: -1px; border-radius: 50%;
+    border: 1px solid rgba(230,174,77,.28);
+    opacity: 0; transition: opacity .3s ease;
+  }
+  .dial.listening::before { opacity: 1; animation: ring 2.4s ease-out infinite; }
+  @keyframes ring {
+    0% { transform: scale(1); opacity: .5; }
+    70% { transform: scale(1.14); opacity: 0; }
+    100% { opacity: 0; }
+  }
+  .dial .mic { color: var(--amber); opacity: .9; }
+  .dial .sub {
+    position: absolute; bottom: 34px; font-size: 10.5px; letter-spacing: 1.1px;
+    text-transform: uppercase; color: var(--faint);
+  }
+
+  .primary {
+    width: 100%; border: 0; border-radius: 16px;
+    background: var(--amber); color: #1a1206;
+    font: 600 15.5px/1 ui-sans-serif, system-ui, sans-serif;
+    padding: 18px; cursor: pointer;
+    letter-spacing: .1px;
+  }
+  .primary:active { transform: scale(.99); }
+  .subrow {
+    display: flex; gap: 10px; margin-top: 12px;
+  }
+  .subrow button {
+    flex: 1; background: transparent; color: var(--text);
+    border: 1px solid var(--hair); border-radius: 12px;
+    font: 13px/1 ui-sans-serif, system-ui, sans-serif;
+    padding: 13px 10px; cursor: pointer; color: var(--dim);
+  }
+  .subrow button:hover { border-color: #333a44; color: var(--text); }
+
+  .lastnight {
+    margin-top: 18px; border: 1px solid var(--hair); border-radius: 14px;
+    padding: 12px 14px; display: flex; align-items: center; gap: 12px;
+    background: var(--night-2);
+  }
+  .lastnight .k { font-size: 11px; letter-spacing: .6px; text-transform: uppercase; color: var(--faint); }
+  .lastnight .v { font-size: 13px; margin-top: 2px; }
+  .lastnight .v b { font-variant-numeric: tabular-nums; }
+  .lastnight .chev { margin-left: auto; color: var(--faint); }
+  .hint {
+    text-align: center; color: var(--faint); font-size: 11.5px;
+    margin: 14px 0 0; line-height: 1.5;
+  }
+
+  /* ---------- recording ---------- */
+  #view-rec { background: #08090c; }
+  .rec-top { display: flex; align-items: center; gap: 8px; color: var(--faint); font-size: 11px; letter-spacing: 1.4px; text-transform: uppercase; }
+  .rec-top .dot {
+    width: 7px; height: 7px; border-radius: 50%; background: var(--c-cough);
+    animation: pulse 2s ease-in-out infinite;
+  }
+  @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: .25; } }
+  .rec-top .lock { margin-left: auto; text-transform: none; letter-spacing: 0; font-size: 11px; }
+
+  .clock {
+    flex: 0 0 auto;
+    margin: 46px 0 0; text-align: center;
+    font-family: ui-serif, Georgia, serif;
+    font-size: 54px; letter-spacing: -1.5px; line-height: 1;
+    font-variant-numeric: tabular-nums;
+  }
+  .clock .small { font-size: 24px; color: var(--faint); letter-spacing: 0; }
+  .under-clock {
+    text-align: center; color: var(--dim); font-size: 12.5px; margin-top: 10px;
+  }
+
+  .level {
+    display: flex; align-items: center; justify-content: center; gap: 4px;
+    height: 116px; margin: 34px 0 0; flex: 0 0 auto;
+  }
+  .rec-caption {
+    flex: 0 0 auto;
+    display: flex; align-items: center; justify-content: center; gap: 7px;
+    font-size: 11.5px; color: var(--faint); margin-top: 16px;
+  }
+  .rec-caption .sep { width: 2px; height: 2px; border-radius: 50%; background: var(--faint); }
+  .rec-caption .ok { color: var(--c-breath); }
+  .level i {
+    display: block; width: 4px; height: 100%; border-radius: 2px;
+    background: var(--amber); opacity: .55;
+    transform: scaleY(.06); transform-origin: center;
+    transition: transform .09s linear, opacity .09s linear;
+  }
+  .level.idle i { background: var(--hair); }
+
+  .stats {
+    flex: 0 0 auto;
+    display: grid; grid-template-columns: 1fr 1fr; gap: 1px;
+    background: var(--hair); border: 1px solid var(--hair); border-radius: 12px;
+    overflow: hidden; margin-top: auto;
+  }
+  .stats div { background: #08090c; padding: 12px 14px; }
+  .stats .k { font-size: 10px; letter-spacing: .9px; text-transform: uppercase; color: var(--faint); }
+  .stats .v { font-size: 14px; margin-top: 3px; font-variant-numeric: tabular-nums; }
+
+  .stopwrap { display: flex; flex-direction: column; align-items: center; margin-top: 22px; flex: 0 0 auto; }
+  .stop {
+    width: 74px; height: 74px; border-radius: 50%;
+    border: 1px solid #3a2a2a; background: #1a1213;
+    display: flex; align-items: center; justify-content: center;
+    cursor: pointer;
+  }
+  .stop span { width: 22px; height: 22px; border-radius: 3px; background: var(--c-cough); }
+  .stopwrap .lbl { font-size: 11.5px; color: var(--faint); margin-top: 10px; }
+
+  /* ---------- saving / analysing ---------- */
+  .saving-mid { flex: 1; display: flex; flex-direction: column; justify-content: center; }
+  .saving-mid h2 {
+    font-family: ui-serif, Georgia, serif; font-weight: 500; font-size: 26px;
+    margin: 0 0 8px; letter-spacing: -.3px;
+  }
+  .saving-mid .lede { color: var(--dim); font-size: 13px; margin: 0 0 26px; }
+  .stages { display: flex; flex-direction: column; gap: 2px; }
+  .stage-row {
+    display: flex; align-items: center; gap: 12px; padding: 11px 0;
+    border-bottom: 1px solid var(--hair); color: var(--faint); font-size: 13px;
+  }
+  .stage-row:last-child { border-bottom: 0; }
+  .stage-row .tick {
+    width: 16px; height: 16px; border-radius: 50%;
+    border: 1px solid var(--hair); flex: 0 0 auto;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 9px; color: transparent;
+  }
+  .stage-row.done { color: var(--text); }
+  .stage-row.done .tick { border-color: var(--c-breath); color: var(--c-breath); }
+  .stage-row.active { color: var(--text); }
+  .stage-row.active .tick { border-color: var(--amber); }
+  .stage-row.active .tick::after {
+    content: ""; width: 7px; height: 7px; border-radius: 50%;
+    background: var(--amber); animation: pulse 1.2s ease-in-out infinite;
+  }
+  .stage-row .t { margin-left: auto; font-size: 11px; color: var(--faint); font-variant-numeric: tabular-nums; }
+  .progress {
+    height: 3px; border-radius: 2px; background: var(--night-3);
+    overflow: hidden; margin-top: 24px;
+  }
+  .progress i {
+    display: block; height: 100%; width: 0%; background: var(--amber);
+    transition: width .5s ease;
+  }
+
+  /* ---------- summary ---------- */
+  .summary-scroll { flex: 1; min-height: 0; overflow-y: auto; margin: 0 -26px; padding: 0 26px 12px; }
+  .summary-scroll::-webkit-scrollbar { width: 0; }
+  .greet { font-family: ui-serif, Georgia, serif; font-size: 27px; letter-spacing: -.3px; margin: 8px 0 3px; }
+  .dateline { color: var(--faint); font-size: 12px; margin-bottom: 22px; }
+
+  .headline-num {
+    display: flex; align-items: baseline; gap: 10px; margin-bottom: 4px;
+  }
+  .headline-num .n {
+    font-family: ui-serif, Georgia, serif; font-size: 56px; line-height: 1;
+    letter-spacing: -2px; font-variant-numeric: tabular-nums;
+  }
+  .headline-num .u { color: var(--dim); font-size: 14px; }
+  .headline-sub { color: var(--dim); font-size: 13px; margin-bottom: 22px; }
+
+  .tiles { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; margin-bottom: 24px; }
+  .tile { background: var(--night-2); border: 1px solid var(--hair); border-radius: 12px; padding: 11px 12px; }
+  .tile .k { font-size: 9.5px; letter-spacing: .8px; text-transform: uppercase; color: var(--faint); }
+  .tile .v { font-size: 17px; margin-top: 4px; font-variant-numeric: tabular-nums; }
+
+  .sechead {
+    font-size: 10px; letter-spacing: 1.1px; text-transform: uppercase;
+    color: var(--faint); margin-bottom: 8px;
+  }
+  .evrow {
+    display: flex; align-items: center; gap: 11px; width: 100%;
+    background: transparent; border: 0; border-top: 1px solid var(--hair);
+    padding: 11px 0; text-align: left; color: var(--text); cursor: pointer;
+    font: inherit;
+  }
+  .evrow:last-of-type { border-bottom: 1px solid var(--hair); }
+  .evrow .dot { width: 7px; height: 7px; border-radius: 2px; flex: 0 0 auto; }
+  .evrow .t { font-size: 11.5px; color: var(--dim); font-variant-numeric: tabular-nums; }
+  .evrow .l { font-size: 13.5px; }
+  .evrow .p { margin-left: auto; width: 22px; height: 22px; border-radius: 50%; border: 1px solid var(--hair); display: flex; align-items: center; justify-content: center; }
+  .evrow .p::after {
+    content: ""; width: 0; height: 0;
+    border-left: 6px solid var(--dim); border-top: 4px solid transparent;
+    border-bottom: 4px solid transparent; margin-left: 2px;
+  }
+  .summary-actions { padding-top: 18px; display: flex; flex-direction: column; gap: 9px; }
+  .ghost {
+    width: 100%; background: transparent; border: 1px solid var(--hair);
+    border-radius: 14px; color: var(--dim); font: 13px/1 ui-sans-serif, system-ui, sans-serif;
+    padding: 15px; cursor: pointer;
+  }
+  .ghost:hover { color: var(--text); border-color: #333a44; }
+
+  /* shorter frames: compress the night screen rather than let it squeeze */
+  @media (max-height: 820px) {
+    .clock { font-size: 46px; margin-top: 26px; }
+    .level { height: 84px; margin-top: 22px; }
+    .dial { width: 138px; height: 138px; margin-bottom: 22px; }
+    .idle-mid h2 { font-size: 26px; }
+    .idle-mid .lede { margin-bottom: 22px; }
+  }
+
+  /* the notes drop away first; the frame stays until it is a real phone width */
+  @media (max-width: 900px) {
+    .stage { padding: 24px; }
+    .notes { display: none; }
+  }
+  @media (max-width: 560px) {
+    .stage { padding: 0; gap: 0; }
+    .phone {
+      width: 100%; height: 100dvh; border-radius: 0; padding: 0;
+      box-shadow: none; background: var(--night);
+    }
+    .phone::after { display: none; }
+    .notch { display: none; }
+    .screen { border-radius: 0; }
+    .statusbar { display: none; }
+    .view { padding-top: 34px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    * { animation: none !important; transition: none !important; }
+  }
+</style>
+</head>
+<body>
+<div class="stage">
+  <aside class="notes">
+    <a class="back" href="/">← Back to start</a>
+    <div class="eyebrow">Night capture · phone</div>
+    <h1>The part that happens<br>at 10pm.</h1>
+    <p>The desktop view is what the health worker reads in the morning. This is what the patient holds: one button, no numbers, no labels, nothing to interpret.</p>
+    <ol>
+      <li><b>Start, then put the phone down.</b> Screen off, still recording. The only control on this screen is the one that matters.</li>
+      <li><b>Watch it work.</b> Elapsed time, a live level, and how much space it is using — the three things that make an eight-hour recording believable.</li>
+      <li><b>Morning, one number.</b> "47 sounds" and the three loudest, each playable. The clinical detail stays on the desktop.</li>
+    </ol>
+  </aside>
+
+  <div class="phone">
+    <div class="screen" id="screen" data-screen="idle">
+      <div class="notch"></div>
+      <div class="statusbar">
+        <span id="clock-now">22:04</span>
+        <span class="right">
+          <svg width="17" height="11" viewBox="0 0 17 11" fill="none"><path d="M1 3.5C3 1.6 5.6.6 8.5.6S14 1.6 16 3.5" stroke="#eceef1" stroke-width="1.3" stroke-linecap="round"/><path d="M3.6 6.2C5 4.9 6.7 4.2 8.5 4.2s3.5.7 4.9 2" stroke="#eceef1" stroke-width="1.3" stroke-linecap="round"/><circle cx="8.5" cy="9" r="1.3" fill="#eceef1"/></svg>
+          <svg width="24" height="11" viewBox="0 0 24 11" fill="none"><rect x=".6" y=".6" width="19" height="9.8" rx="2.4" stroke="#8b939f" stroke-width="1.1"/><rect x="2.2" y="2.2" width="13" height="6.6" rx="1.4" fill="#eceef1"/><path d="M21.5 4v3c.9-.3 1.4-1 1.4-1.5s-.5-1.2-1.4-1.5z" fill="#8b939f"/></svg>
+        </span>
+      </div>
+
+      <!-- 1. idle -->
+      <div class="view" id="view-idle">
+        <div class="appbar">
+          <a class="mark" href="/" title="Back to start"><span class="chev">←</span>SleepAtlas</a>
+          <span class="night">Night 3</span>
+        </div>
+
+        <div class="idle-mid">
+          <h2>Ready when<br>you are.</h2>
+          <p class="lede">Put the phone on the bedside table, face down, within arm's reach.</p>
+
+          <div class="dial" id="dial">
+            <svg class="mic" width="40" height="40" viewBox="0 0 24 24" fill="none">
+              <rect x="9" y="2.5" width="6" height="11" rx="3" stroke="currentColor" stroke-width="1.6"/>
+              <path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+            </svg>
+            <span class="sub" id="dial-sub">Mic ready</span>
+          </div>
+
+          <button class="primary" id="start">Start recording</button>
+          <div class="subrow">
+            <button id="test">Test microphone</button>
+            <button id="battery">Battery 84%</button>
+          </div>
+
+          <div class="lastnight">
+            <div>
+              <div class="k">Last night</div>
+              <div class="v"><b id="last-count">47</b> sounds · <b id="last-cough">12</b> coughs</div>
+            </div>
+            <span class="chev">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M9 6l6 6-6 6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+            </span>
+          </div>
+        </div>
+
+        <p class="hint">Keeps recording with the screen off.<br>Plug it in if the night is long.</p>
+      </div>
+
+      <!-- 2. recording -->
+      <div class="view" id="view-rec">
+        <div class="rec-top">
+          <span class="dot"></span> Recording
+          <span class="lock">screen can be locked</span>
+        </div>
+
+        <div class="clock tnum"><span id="elapsed">00:00:00</span></div>
+        <div class="under-clock" id="rec-note">Listening on the bedside table</div>
+
+        <div class="level" id="level"></div>
+        <div class="rec-caption">
+          <span id="room">Quiet room</span>
+          <span class="sep"></span>
+          <span class="ok">no dropouts</span>
+        </div>
+
+        <div class="stats">
+          <div><div class="k">Written</div><div class="v" id="size">0.0 GB</div></div>
+          <div><div class="k">Left on phone</div><div class="v" id="free">6.4 GB</div></div>
+        </div>
+
+        <div class="stopwrap">
+          <button class="stop" id="stop" aria-label="Stop recording"><span></span></button>
+          <div class="lbl">Stop</div>
+        </div>
+      </div>
+
+      <!-- 3. saving + analysing -->
+      <div class="view" id="view-saving">
+        <div class="saving-mid">
+          <h2 id="saving-title">Recording saved</h2>
+          <p class="lede" id="saving-lede">7 h 41 m · 0.9 GB</p>
+          <div class="stages" id="stages">
+            <div class="stage-row" data-stage="0"><span class="tick">✓</span> Save recording <span class="t">done</span></div>
+            <div class="stage-row" data-stage="1"><span class="tick">✓</span> Find sounds <span class="t">—</span></div>
+            <div class="stage-row" data-stage="2"><span class="tick">✓</span> Cut short clips <span class="t">—</span></div>
+            <div class="stage-row" data-stage="3"><span class="tick">✓</span> Ready for review <span class="t">—</span></div>
+          </div>
+          <div class="progress"><i id="bar"></i></div>
+        </div>
+        <p class="hint" id="saving-hint">This happens on the phone. Nothing is uploaded.</p>
+      </div>
+
+      <!-- 4. morning -->
+      <div class="view" id="view-summary">
+        <div class="summary-scroll">
+          <div class="greet">Good morning</div>
+          <div class="dateline" id="dateline">Tuesday 21 October · 7 h 41 m recorded</div>
+
+          <div class="headline-num">
+            <span class="n" id="sound-count">47</span>
+            <span class="u">sounds found</span>
+          </div>
+          <div class="headline-sub" id="headline-sub">Most of the night was quiet.</div>
+
+          <div class="tiles">
+            <div class="tile"><div class="k">Coughs</div><div class="v" id="tile-cough">12</div></div>
+            <div class="tile"><div class="k">Snoring</div><div class="v" id="tile-snore">21</div></div>
+            <div class="tile"><div class="k">Other</div><div class="v" id="tile-other">14</div></div>
+          </div>
+
+          <div class="sechead">Loudest sounds</div>
+          <div id="top-events"></div>
+
+          <div class="summary-actions">
+            <button class="primary" id="open-review">Open full review</button>
+            <button class="ghost" id="send">Send to health worker</button>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const screen = $("screen");
+const clockFmt = (ms) => {
+  const s = Math.floor(ms / 1000);
+  return [Math.floor(s / 3600), Math.floor(s / 60) % 60, s % 60]
+    .map(n => String(n).padStart(2, "0")).join(":");
+};
+const spoken = (ms) => {
+  const s = Math.floor(ms / 1000);
+  const h = Math.floor(s / 3600), m = Math.round((s % 3600) / 60);
+  if (h) return `${h} h ${m} m`;
+  if (m) return `${m} m`;
+  return `${s} s`;
+};
+const timeOfDay = (sec) => {
+  const s = Math.floor(sec);
+  return [Math.floor(s / 3600) % 24, Math.floor(s / 60) % 60]
+    .map(n => String(n).padStart(2, "0")).join(":");
+};
+
+// real clock in the status bar
+const tickClock = () => {
+  const d = new Date();
+  $("clock-now").textContent = `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+};
+tickClock();
+setInterval(tickClock, 20000);
+
+// ---------- level meter ----------
+const BARS = 26;
+const level = $("level");
+level.innerHTML = Array.from({ length: BARS }, () => "<i></i>").join("");
+const bars = [...level.children];
+
+let analyser = null, bins = null, stream = null, rafId = null;
+const SIM = { v: 0.08 };
+
+async function openMic() {
+  if (stream) return true;
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false } });
+    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+    const src = ctx.createMediaStreamSource(stream);
+    analyser = ctx.createAnalyser();
+    analyser.fftSize = 512;
+    analyser.smoothingTimeConstant = 0.8;
+    src.connect(analyser);
+    bins = new Uint8Array(analyser.frequencyBinCount);
+    return true;
+  } catch (e) {
+    return false;
+  }
+}
+
+function sample() {
+  if (analyser) {
+    analyser.getByteFrequencyData(bins);
+    const step = Math.floor(bins.length / BARS);
+    return Array.from({ length: BARS }, (_, i) => {
+      let sum = 0;
+      for (let j = 0; j < step; j++) sum += bins[i * step + j];
+      return Math.min(1, (sum / step) / 150);
+    });
+  }
+  // fallback: a slow breath envelope with occasional louder moments
+  const t = performance.now() / 1000;
+  const breathe = 0.5 + 0.5 * Math.sin(t * 0.9);
+  return Array.from({ length: BARS }, (_, i) => {
+    const spike = Math.random() < 0.035 ? Math.random() * 0.5 : 0;
+    const v = 0.1 + 0.16 * breathe * Math.sin(i / 3 + t) + spike + Math.random() * 0.07;
+    return Math.max(0.02, Math.min(1, Math.abs(v)));
+  });
+}
+
+function paint(values, quiet) {
+  values.forEach((v, i) => {
+    const h = quiet ? 0.05 : Math.max(0.05, v);
+    bars[i].style.transform = `scaleY(${h.toFixed(3)})`;
+    bars[i].style.opacity = quiet ? "0.5" : (0.35 + v * 0.65).toFixed(2);
+  });
+}
+
+function animate() {
+  paint(sample(), level.classList.contains("idle"));
+  rafId = requestAnimationFrame(animate);
+}
+function startMeter() { if (!rafId) animate(); }
+function stopMeter() { cancelAnimationFrame(rafId); rafId = null; }
+
+// idle: gentle motion so the screen is not dead
+level.classList.add("idle");
+startMeter();
+
+// ---------- recording state ----------
+let startedAt = 0, timerId = null, sampleId = null;
+const BYTES_PER_SEC = 32000;          // 16 kHz, 16-bit mono
+let freeBytes = 6.4 * 1e9;
+
+function show(name) { screen.dataset.screen = name; }
+
+async function startRecording() {
+  await openMic();                     // permission prompt happens here, if at all
+  level.classList.remove("idle");
+  startedAt = Date.now();
+  show("rec");
+  timerId = setInterval(() => {
+    const ms = Date.now() - startedAt;
+    $("elapsed").textContent = clockFmt(ms);
+    const written = (ms / 1000) * BYTES_PER_SEC;
+    $("size").textContent = (written / 1e9).toFixed(2) + " GB";
+    $("free").textContent = Math.max(0, (freeBytes - written) / 1e9).toFixed(1) + " GB";
+  }, 250);
+}
+
+function stopRecording() {
+  clearInterval(timerId);
+  const ms = Date.now() - startedAt;
+  show("saving");
+  $("saving-lede").textContent = `${spoken(ms)} · ${((ms / 1000) * BYTES_PER_SEC / 1e9).toFixed(2)} GB`;
+  runStages();
+}
+
+// ---------- analysing stages ----------
+const stageEls = [...document.querySelectorAll(".stage-row")];
+const STAGE_TIMES = ["done", "2.1 s", "0.4 s", "done"];
+
+function runStages() {
+  stageEls.forEach((el, i) => {
+    el.classList.remove("done", "active");
+    el.querySelector(".t").textContent = "—";
+  });
+  $("bar").style.width = "0%";
+  const timings = [400, 1800, 1400, 500];
+  let acc = 0;
+  stageEls.forEach((el, i) => {
+    acc += timings[i];
+    setTimeout(() => {
+      stageEls.forEach((s, j) => {
+        if (j < i) { s.classList.add("done"); }
+      });
+      el.classList.add("active");
+      $("bar").style.width = `${Math.round(((i + 1) / stageEls.length) * 100)}%`;
+      setTimeout(() => {
+        el.classList.remove("active");
+        el.classList.add("done");
+        el.querySelector(".t").textContent = STAGE_TIMES[i];
+        if (i === stageEls.length - 1) setTimeout(showSummary, 600);
+      }, timings[i] - 200);
+    }, acc - timings[i]);
+  });
+}
+
+// ---------- summary, from the most recent case if one exists ----------
+const NICE = { Cough: "Cough", Snoring: "Snoring", Breathing: "Breathing", Wheeze: "Wheeze", Gasp: "Gasp", Speech: "Speech", other: "Unclassified" };
+const COLORS = {
+  Cough: "#d9664a", Snoring: "#6d9bcd", Breathing: "#6fae8a",
+  Wheeze: "#c79a49", Gasp: "#a97a9c", Speech: "#9aa2ad", other: "#7d848f"
+};
+
+let latest = null;                 // most recent finished case, or false if there is none
+
+async function fetchLatest() {
+  if (latest !== null) return latest;
+  try {
+    const list = await (await fetch("/api/cases")).json();
+    const recent = (list.cases || []).find(c => c.status === "done");
+    latest = recent ? await (await fetch(`/api/cases/${recent.id}`)).json() : false;
+  } catch (e) {
+    latest = false;
+  }
+  return latest;
+}
+
+const countBy = (c) => c.events.reduce((acc, e) => {
+  acc[e.label] = (acc[e.label] || 0) + 1; return acc;
+}, {});
+
+// the busiest hour is computed, not written into the copy
+function busiestHour(c) {
+  const buckets = {};
+  c.events.forEach(e => {
+    const h = Math.floor(e.start_s / 3600);
+    buckets[h] = (buckets[h] || 0) + 1;
+  });
+  return Object.values(buckets).reduce((a, b) => Math.max(a, b), 0);
+}
+
+function fillRow(c) {
+  const counts = countBy(c);
+  $("sound-count").textContent = c.events.length;
+  $("tile-cough").textContent = counts.Cough || 0;
+  $("tile-snore").textContent = counts.Snoring || 0;
+  $("tile-other").textContent = (counts.other || 0) + (counts.Speech || 0);
+  $("last-count").textContent = c.events.length;
+  $("last-cough").textContent = counts.Cough || 0;
+
+  const hours = Math.ceil((c.duration_s || 0) / 3600);
+  $("headline-sub").textContent = hours >= 2
+    ? `Most of the night was quiet. The busiest hour held ${busiestHour(c)} of them.`
+    : "Most of the recording was quiet.";
+
+  const top = c.events.slice().sort((a, b) => b.peak - a.peak).slice(0, 3);
+  $("top-events").innerHTML = top.length ? top.map(e => {
+    const name = e.label === "other" && e.detail ? e.detail : NICE[e.label];
+    return `<button class="evrow">
+      <span class="dot" style="background:${COLORS[e.label] || COLORS.other}"></span>
+      <span class="t">${timeOfDay(e.start_s)}</span>
+      <span class="l">${name}</span>
+      <span class="p"></span>
+    </button>`;
+  }).join("") : `<div style="color:var(--faint);font-size:13px;padding:14px 0">Nothing above threshold.</div>`;
+}
+
+async function showSummary() {
+  const now = new Date();
+  $("dateline").textContent =
+    now.toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" }) +
+    " · " + $("saving-lede").textContent.split(" · ")[0] + " recorded";
+
+  const c = await fetchLatest();
+  if (c) {
+    fillRow(c);
+  } else {
+    $("headline-sub").textContent = "Most of the night was quiet.";
+    $("top-events").innerHTML = "";
+  }
+  show("summary");
+}
+
+// fill the "last night" card before anyone presses anything
+fetchLatest().then(c => { if (c) fillRow(c); });
+
+// ---------- wiring ----------
+$("start").onclick = startRecording;
+$("stop").onclick = stopRecording;
+$("test").onclick = async () => {
+  const ok = await openMic();
+  const dial = $("dial");
+  dial.classList.add("listening");
+  $("dial-sub").textContent = ok ? "Listening…" : "No microphone";
+  setTimeout(() => {
+    dial.classList.remove("listening");
+    $("dial-sub").textContent = ok ? "Mic ready" : "Mic blocked";
+  }, 2600);
+};
+$("battery").onclick = () => { $("battery").textContent = "Battery 84% · 9 h left"; };
+$("open-review").onclick = () => { window.location.href = "/dashboard"; };
+$("send").onclick = () => { $("send").textContent = "Queued to send when online"; };
+
+// play buttons are illustrative; a real build would stream the clip
+document.addEventListener("click", (e) => {
+  const row = e.target.closest(".evrow");
+  if (!row) return;
+  const p = row.querySelector(".p");
+  p.style.borderColor = "#e6ae4d";
+});
+</script>
+</body>
+</html>

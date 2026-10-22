@@ -1,0 +1,412 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffffff">
+<meta name="description" content="SleepAtlas finds the breathing sounds in a night of audio and shows the evidence behind every one it flags.">
+<title>SleepAtlas — overnight audio review</title>
+<style>
+  @font-face {
+    font-family: 'Inter Variable';
+    src: url('/static/fonts/inter.woff2') format('woff2');
+    font-weight: 100 900;
+    font-style: normal;
+    font-display: swap;
+  }
+
+  :root {
+    --canvas: #ffffff;
+    --paper: #f5f5f5;
+    --paper-soft: #fafafa;
+    --ash: #e5e5e5;
+    --smoke: #d4d4d4;
+    --ink: #171717;
+    --ink-2: #404040;
+    --muted: #525252;
+    --faint: #737373;
+    --silver: #a3a3a3;
+    --accent: #2563eb;
+    --font-ui: 'Inter Variable', Inter, ui-sans-serif, -apple-system, 'Segoe UI', Roboto, sans-serif;
+    --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    --ease-out: cubic-bezier(.22, .61, .36, 1);
+  }
+
+  * { box-sizing: border-box; }
+  html, body { height: 100%; }
+
+  body {
+    margin: 0;
+    background: var(--canvas);
+    color: var(--ink);
+    font: 400 14px/1.5 var(--font-ui);
+    font-feature-settings: 'cv05' 1, 'ss03' 1;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  ::selection { background: #dbeaff; color: var(--ink); }
+  a { color: inherit; }
+  a:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 4px; }
+
+  .page {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    min-height: 100dvh;
+    overflow-x: hidden;
+    background:
+      radial-gradient(90% 60% at 18% 0%, #fbfbfc 0%, rgba(255, 255, 255, 0) 60%),
+      var(--canvas);
+  }
+
+  /* rice paper: a dot grid that fades out below the fold */
+  .page::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    z-index: 0;
+    pointer-events: none;
+    background-image: radial-gradient(circle, rgba(23, 23, 23, .045) .7px, transparent .7px);
+    background-size: 24px 24px;
+    opacity: .55;
+    -webkit-mask-image: radial-gradient(115% 85% at 50% 0%, #000 0%, transparent 72%);
+    mask-image: radial-gradient(115% 85% at 50% 0%, #000 0%, transparent 72%);
+  }
+
+  /* ---------- top bar ------------------------------------------------------ */
+
+  .bar {
+    position: relative;
+    z-index: 2;
+    flex: 0 0 auto;
+    display: flex;
+    align-items: center;
+    height: 60px;
+    padding: 0 32px;
+    border-bottom: 1px solid var(--ash);
+    background: rgba(255, 255, 255, .72);
+    backdrop-filter: blur(6px);
+  }
+  .mark {
+    display: inline-flex;
+    align-items: center;
+    gap: 9px;
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: .1em;
+    text-decoration: none;
+    color: var(--ink);
+  }
+  .mark svg { display: block; flex: 0 0 auto; }
+  .bar-note {
+    margin-left: auto;
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    color: var(--faint);
+    font-size: 10.5px;
+    font-weight: 500;
+    letter-spacing: .09em;
+    text-transform: uppercase;
+    white-space: nowrap;
+  }
+  .bar-note i {
+    width: 5px;
+    height: 5px;
+    border-radius: 50%;
+    background: var(--accent);
+  }
+
+  /* ---------- hero --------------------------------------------------------- */
+
+  .hero {
+    position: relative;
+    z-index: 2;
+    flex: 1 0 auto;
+    display: flex;
+    align-items: center;
+    width: 100%;
+    max-width: 1240px;
+    margin: 0 auto;
+    padding: 72px 40px 132px;
+  }
+  .copy { max-width: 660px; }
+
+  .eyebrow {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    margin: 0;
+    color: var(--faint);
+    font-size: 10.5px;
+    font-weight: 500;
+    letter-spacing: .12em;
+    text-transform: uppercase;
+  }
+  .eyebrow::before {
+    content: '';
+    width: 5px;
+    height: 5px;
+    border-radius: 50%;
+    background: var(--accent);
+  }
+
+  h1 {
+    margin: 16px 0 0;
+    font-size: clamp(62px, 10.6vw, 128px);
+    font-weight: 500;
+    line-height: .92;
+    letter-spacing: -.048em;
+    text-indent: -.03em;
+  }
+
+  .lede {
+    max-width: 40ch;
+    margin: 26px 0 0;
+    color: var(--muted);
+    font-size: clamp(15px, 1.25vw, 17.5px);
+    line-height: 1.55;
+    letter-spacing: -.005em;
+  }
+
+  .actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+    margin-top: 38px;
+  }
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 22px;
+    height: 46px;
+    padding: 0 17px;
+    border: 1px solid var(--ash);
+    border-radius: 8px;
+    background: var(--canvas);
+    color: var(--ink);
+    font-size: 14px;
+    font-weight: 500;
+    letter-spacing: -.005em;
+    text-decoration: none;
+    transition:
+      background .14s ease,
+      border-color .14s ease,
+      color .14s ease,
+      transform .14s ease,
+      box-shadow .14s ease;
+  }
+  .btn svg { display: block; flex: 0 0 auto; transition: transform .18s var(--ease-out); }
+  .btn:hover { border-color: var(--smoke); background: var(--paper-soft); }
+  .btn:hover svg { transform: translateX(2px); }
+  .btn:active { transform: translateY(1px); }
+
+  .btn.solid {
+    border-color: var(--ink);
+    background: var(--ink);
+    color: #fff;
+  }
+  .btn.solid:hover {
+    border-color: #000;
+    background: #000;
+    box-shadow: 0 6px 18px -8px rgba(23, 23, 23, .5);
+  }
+
+  .micro {
+    margin: 16px 0 0;
+    color: var(--silver);
+    font-family: var(--font-mono);
+    font-size: 10.5px;
+    letter-spacing: .02em;
+  }
+
+  /* ---------- the night waveform ------------------------------------------- */
+
+  .wave {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 1;
+    display: flex;
+    align-items: center;
+    gap: 1px;
+    height: 112px;
+    padding: 0 3.5%;
+    pointer-events: none;
+    opacity: .85;
+    -webkit-mask-image: linear-gradient(90deg, transparent, #000 9%, #000 91%, transparent);
+    mask-image: linear-gradient(90deg, transparent, #000 9%, #000 91%, transparent);
+  }
+  .wave::before {
+    content: '';
+    position: absolute;
+    left: 9%;
+    right: 9%;
+    top: 50%;
+    height: 1px;
+    background: #f0f0f0;
+  }
+  .wave i {
+    position: relative;
+    z-index: 1;
+    flex: 1 1 0;
+    min-width: 0;
+    border-radius: 1px;
+    background: #e8e8e8;
+    transform-origin: center;
+    animation: bar-in 620ms var(--ease-out) backwards;
+  }
+  .wave i.is-deep { background: #d9d9d9; }
+  .wave i.is-alert { background: rgba(180, 68, 31, .55); }
+  .wave i.is-benign { background: rgba(63, 94, 107, .45); }
+
+  /* ---------- entrance ----------------------------------------------------- */
+
+  @keyframes rise {
+    from { opacity: 0; transform: translateY(10px); }
+    to { opacity: 1; transform: none; }
+  }
+  @keyframes name-in {
+    from { opacity: 0; transform: translateY(18px); }
+    to { opacity: 1; transform: none; }
+  }
+  @keyframes bar-in {
+    from { opacity: 0; transform: scaleY(0); }
+    to { opacity: 1; transform: scaleY(1); }
+  }
+  @keyframes fade {
+    from { opacity: 0; }
+    to { opacity: 1; }
+  }
+
+  .bar { animation: fade 300ms linear backwards; }
+  .eyebrow { animation: rise 520ms var(--ease-out) 60ms backwards; }
+  h1 { animation: name-in 820ms var(--ease-out) 120ms backwards; }
+  .lede { animation: rise 620ms var(--ease-out) 260ms backwards; }
+  .actions { animation: rise 620ms var(--ease-out) 360ms backwards; }
+  .micro { animation: rise 560ms var(--ease-out) 460ms backwards; }
+
+  @media (max-width: 900px) {
+    .bar { padding: 0 22px; }
+    .hero { padding: 56px 24px 116px; }
+    .wave { height: 92px; padding: 0 5%; }
+  }
+
+  @media (max-width: 620px) {
+    .bar { height: 54px; padding: 0 16px; }
+    .bar-note { display: none; }
+    .hero { padding: 40px 20px 108px; }
+    h1 { margin-top: 14px; font-size: clamp(54px, 16.5vw, 80px); }
+    .lede { margin-top: 20px; font-size: 15.5px; }
+    .actions { flex-direction: column; align-items: stretch; gap: 8px; margin-top: 30px; }
+    .btn { height: 47px; padding: 0 16px; }
+    .wave { height: 68px; opacity: .7; }
+  }
+
+  @media (max-height: 640px) {
+    .hero { padding-top: 40px; padding-bottom: 96px; }
+    .wave { display: none; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      animation-duration: 1ms !important;
+      animation-delay: 0ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 1ms !important;
+    }
+  }
+</style>
+</head>
+<body>
+<div class="page">
+  <header class="bar">
+    <a class="mark" href="/" aria-label="SleepAtlas">
+      <svg width="21" height="21" viewBox="0 0 22 22" fill="none" aria-hidden="true">
+        <rect x=".75" y=".75" width="20.5" height="20.5" rx="6" stroke="currentColor" stroke-width="1.5"/>
+        <path d="M6 11h1.4M9.3 8.2v5.6M12 5.9v10.2M14.8 8.7v4.6M17.6 10.4v1.2"
+              stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+      </svg>
+      SleepAtlas
+    </a>
+    <span class="bar-note"><i></i>Overnight audio · local scoring</span>
+  </header>
+
+  <main class="hero">
+    <div class="copy">
+      <p class="eyebrow">Overnight respiratory review</p>
+      <h1>SleepAtlas</h1>
+      <p class="lede">
+        Finds the breathing sounds in a night of audio, and shows the evidence
+        behind every one it flags.
+      </p>
+      <nav class="actions" aria-label="Choose a view">
+        <a class="btn solid" href="/m">
+          Phone capture
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <path d="M5 12h13M13 6.5l5.5 5.5L13 17.5" stroke="currentColor"
+                  stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </a>
+        <a class="btn" href="/dashboard">
+          Review workspace
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <path d="M5 12h13M13 6.5l5.5 5.5L13 17.5" stroke="currentColor"
+                  stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </a>
+      </nav>
+      <p class="micro">Phone first · review in the morning</p>
+    </div>
+  </main>
+
+  <div class="wave" aria-hidden="true"></div>
+
+</div>
+
+<script>
+  // A decorative night strip: quiet bars, with three marked sounds. Values are
+  // deterministic so the page looks the same on every reload.
+  (function () {
+    var wave = document.querySelector('.wave');
+    if (!wave) return;
+    var narrow = window.innerWidth < 700;
+    var count = narrow ? 90 : Math.min(240, Math.round(window.innerWidth / 7));
+    var max = narrow ? 60 : 96;
+    var noise = function (n) {
+      var x = Math.sin(n * 12.9898 + 78.233) * 43758.5453;
+      return x - Math.floor(x);
+    };
+    var seed = narrow ? 7 : 0;
+    var frag = document.createDocumentFragment();
+    for (var i = 0; i < count; i++) {
+      var bar = document.createElement('i');
+      var t = i / (count - 1);
+      var env = Math.pow(Math.sin(Math.PI * t), 0.8);
+      var height = env * (0.35 + 0.65 * noise(i + seed)) * (0.6 + 0.4 * Math.abs(Math.sin(i * 0.21)));
+      bar.style.height = Math.max(2, Math.round(height * max)) + 'px';
+      bar.style.animationDelay = (90 + i * 6) + 'ms';
+      if (height > 0.72) bar.className = 'is-deep';
+      frag.appendChild(bar);
+    }
+    wave.appendChild(frag);
+
+    // The three sounds the strip is pointing at, kept sparse.
+    var marks = narrow
+      ? [22, 50, 74]
+      : [Math.round(count * 0.26), Math.round(count * 0.55), Math.round(count * 0.79)];
+    marks.forEach(function (index, n) {
+      var el = wave.children[index];
+      if (!el) return;
+      el.className = n === 1 ? 'is-benign' : 'is-alert';
+      el.style.height = (n === 1 ? 0.62 : 0.44) * max + 'px';
+      el.style.animationDelay = (120 + index * 6) + 'ms';
+    });
+  })();
+</script>
+</body>
+</html>
