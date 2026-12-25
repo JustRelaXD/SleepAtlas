@@ -54,6 +54,16 @@ export const api = {
   },
 
   getWhy: async (caseId: string, eventId: string): Promise<WhyAnswer> => {
+    // The static Cloudflare showcase answers from precomputed JSON files.
+    try {
+      const staticFile = await fetch(`/api/why/${encodeURIComponent(caseId)}.json`);
+      if (staticFile.ok) {
+        const answers = (await staticFile.json()) as Record<string, WhyAnswer>;
+        if (answers[eventId]) return answers[eventId];
+      }
+    } catch {
+      /* fall through to the live server */
+    }
     const response = await fetch(
       `/api/cases/${encodeURIComponent(caseId)}/events/${encodeURIComponent(eventId)}/why`,
       { method: "POST" },
@@ -75,7 +85,16 @@ export const api = {
         body: JSON.stringify({ verdict, note }),
       },
     );
-    return read<Review>(response);
+    try {
+      return await read<Review>(response);
+    } catch (error) {
+      // The static showcase has no write backend; show the review locally.
+      const type = response.headers.get("content-type") ?? "";
+      if (response.status === 404 || response.status === 405 || response.status >= 500 || type.includes("html")) {
+        return { event_id: eventId, verdict, note, created_at: new Date().toISOString() };
+      }
+      throw error;
+    }
   },
 
   voiceConfig: async (): Promise<VoiceConfig> => read<VoiceConfig>(await fetch("/api/voice/config")),
