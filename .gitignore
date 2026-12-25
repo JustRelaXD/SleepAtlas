@@ -7,3 +7,5 @@ web/dist/
 .env
 # Local secrets written by `elevenlabs onboard`
 /.env
+
+.cloudflare/
